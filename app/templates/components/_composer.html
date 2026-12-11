@@ -1,0 +1,160 @@
+<footer class="aic-composer-wrap{% if active_conversation and not active_conversation.can_send %} d-none{% endif %}">
+    <form class="aic-composer" data-composer-form>
+        <!-- Voice Recording & Preview Panel -->
+        <div class="aic-voice-panel d-none" id="aicVoicePanel" role="region" aria-label="Voice message recorder">
+            <div class="aic-voice-panel-row">
+                <div class="aic-voice-status">
+                    <span class="aic-voice-dot" id="aicVoiceStatusDot" aria-hidden="true"></span>
+                    <span class="aic-voice-status-text" id="aicVoiceStatusText">Recording voice message...</span>
+                    <span class="aic-voice-timer" id="aicVoiceTimer">0:00</span>
+                </div>
+
+                <div class="aic-voice-actions">
+                    <button
+                        type="button"
+                        class="aic-voice-action-btn is-stop"
+                        id="aicVoiceStopBtn"
+                        aria-label="Stop recording"
+                    >
+                        <i class="bi bi-stop-fill"></i>
+                        <span>Stop</span>
+                    </button>
+                    <button
+                        type="button"
+                        class="aic-voice-action-btn is-send d-none"
+                        id="aicVoiceSendBtn"
+                        aria-label="Send voice message"
+                    >
+                        <i class="bi bi-send-fill"></i>
+                        <span>Send Voice</span>
+                    </button>
+                    <button
+                        type="button"
+                        class="aic-voice-action-btn is-cancel"
+                        id="aicVoiceCancelBtn"
+                        aria-label="Cancel voice recording"
+                    >
+                        <i class="bi bi-x-lg"></i>
+                        <span>Cancel</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="aic-voice-preview d-none" id="aicVoicePreviewWrap">
+                <audio id="aicVoicePreviewAudio" class="aic-voice-audio" controls preload="metadata"></audio>
+            </div>
+
+            <div class="aic-voice-error d-none" id="aicVoiceErrorBanner" role="alert">
+                <i class="bi bi-exclamation-circle"></i>
+                <span id="aicVoiceErrorText"></span>
+            </div>
+        </div>
+
+        <!-- Image Generation Mode Banner -->
+        <div class="aic-image-mode-banner d-none" id="aicImageModePanel" role="status">
+            <div class="aic-image-mode-info">
+                <i class="bi bi-image" aria-hidden="true"></i>
+                <span><strong>Image Generation Mode</strong> — Describe the image you want to create and press Send.</span>
+            </div>
+            <button
+                type="button"
+                class="aic-msg-action-btn"
+                id="aicImageModeCancelBtn"
+                aria-label="Exit image generation mode"
+            >
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+                <span>Cancel</span>
+            </button>
+        </div>
+
+        <div class="aic-composer-box">
+            <!-- Attachment Button -->
+            <button
+                type="button"
+                class="aic-attach-btn"
+                data-missing-route="/chat/attachments"
+                data-feature-name="File Attachments"
+                aria-label="Attach file"
+                title="Attach file"
+            >
+                <i class="bi bi-paperclip"></i>
+            </button>
+
+            <!-- Message Input -->
+            <textarea
+                id="aicMessageInput"
+                class="aic-composer-input"
+                rows="1"
+                placeholder="Message AI Circle..."
+                aria-label="Message AI Circle"
+                data-composer-input
+            ></textarea>
+
+            <!-- Right Inline Controls: AI Model Selector + Send Button -->
+            <div class="aic-composer-controls">
+                <div class="dropdown">
+                    <button
+                        class="aic-model-btn dropdown-toggle"
+                        type="button"
+                        id="aicModelSelector"
+                        data-bs-toggle="dropdown"
+                        aria-expanded="false"
+                    >
+                        <i class="bi bi-stars aic-model-sparkle" aria-hidden="true"></i>
+                        <span data-selected-model>AI Model</span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end aic-dropdown-menu" aria-labelledby="aicModelSelector">
+                        <li>
+                            <button type="button" class="dropdown-item active" data-model-option="AI Model">
+                                <span class="fw-medium">Circle AI • Balanced</span>
+                                <small class="d-block text-muted-custom">General team &amp; private assistant</small>
+                            </button>
+                        </li>
+                        <li>
+                            <button type="button" class="dropdown-item" data-model-option="Circle Fast">
+                                <span class="fw-medium">Circle Fast</span>
+                                <small class="d-block text-muted-custom">Low-latency quick responses</small>
+                            </button>
+                        </li>
+                        <li>
+                            <button type="button" class="dropdown-item" data-model-option="Group Copilot">
+                                <span class="fw-medium">Group Copilot</span>
+                                <small class="d-block text-muted-custom">Shared collaborator for group chats</small>
+                            </button>
+                        </li>
+                    </ul>
+                </div>
+
+                <button
+                    type="button"
+                    class="aic-image-btn"
+                    id="aicImageModeBtn"
+                    aria-pressed="false"
+                    aria-label="Generate AI image"
+                    title="Generate AI image"
+                >
+                    <i class="bi bi-image"></i>
+                </button>
+
+                <button
+                    type="button"
+                    class="aic-voice-btn"
+                    id="aicVoiceRecordBtn"
+                    aria-label="Record voice message"
+                    title="Record voice message"
+                >
+                    <i class="bi bi-mic-fill"></i>
+                </button>
+
+                <button
+                    type="submit"
+                    class="aic-send-btn"
+                    aria-label="Send message"
+                    title="Send message"
+                >
+                    <i class="bi bi-send-fill"></i>
+                </button>
+            </div>
+        </div>
+    </form>
+</footer>

@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+
+{% block title %}{{ "Create Account" if mode == "register" else "Sign In" }} — AI Circle{% endblock %}
+
+{% block content %}
+<div class="aic-auth-page">
+    <div class="aic-ambient-bg" aria-hidden="true">
+        <span class="aic-star-dot aic-star-1"></span>
+        <span class="aic-star-dot aic-star-2"></span>
+        <span class="aic-star-dot aic-star-3"></span>
+    </div>
+
+    <div class="aic-auth-card">
+        <div class="aic-auth-header">
+            <a href="{{ url_for('main.index') }}" class="aic-brand justify-content-center mb-3">
+                <span class="aic-logo-orb" aria-hidden="true">
+                    <svg width="24" height="24" viewBox="0 0 32 32" fill="none">
+                        <circle cx="16" cy="16" r="10.5" fill="#7c3aed"/>
+                        <ellipse cx="16" cy="16" rx="14" ry="5.5" transform="rotate(-24 16 16)" stroke="#e9d5ff" stroke-width="1.6"/>
+                        <path d="M16.5 9.5L17.6 12.8L20.9 13.9L17.6 15L16.5 18.3L15.4 15L12.1 13.9L15.4 12.8L16.5 9.5Z" fill="#ffffff"/>
+                    </svg>
+                </span>
+                <span class="aic-brand-text text-start">
+                    <span class="aic-brand-name">AI Circle</span>
+                    <span class="aic-brand-tag">Collaborative AI Workspace</span>
+                </span>
+            </a>
+
+            <div class="aic-auth-tabs" role="tablist">
+                <a
+                    href="{{ url_for('auth.login', next=next_url) }}"
+                    class="aic-auth-tab{% if mode != 'register' %} is-active{% endif %}"
+                >Sign In</a>
+                <a
+                    href="{{ url_for('auth.register', next=next_url) }}"
+                    class="aic-auth-tab{% if mode == 'register' %} is-active{% endif %}"
+                >Create Account</a>
+            </div>
+        </div>
+
+        {% if error %}
+        <div class="aic-ai-error-banner mb-3" role="alert">
+            <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+            <div>{{ error }}</div>
+        </div>
+        {% endif %}
+
+        {% if mode == "register" %}
+        <form method="POST" action="{{ url_for('auth.register') }}" class="aic-auth-form">
+            <input type="hidden" name="next" value="{{ next_url }}">
+
+            <div class="mb-3">
+                <label for="regUsername" class="aic-form-label">Username</label>
+                <input
+                    id="regUsername"
+                    name="username"
+                    type="text"
+                    class="form-control aic-form-input"
+                    placeholder="e.g. sadhana"
+                    minlength="3"
+                    maxlength="32"
+                    required
+                    autofocus
+                >
+            </div>
+
+            <div class="mb-3">
+                <label for="regNickname" class="aic-form-label">Nickname <span class="text-muted-custom">(shown in shared chats)</span></label>
+                <input
+                    id="regNickname"
+                    name="nickname"
+                    type="text"
+                    class="form-control aic-form-input"
+                    placeholder="Display name"
+                    maxlength="60"
+                >
+            </div>
+
+            <div class="mb-3">
+                <label for="regPassword" class="aic-form-label">Password</label>
+                <input
+                    id="regPassword"
+                    name="password"
+                    type="password"
+                    class="form-control aic-form-input"
+                    placeholder="At least 6 characters"
+                    minlength="6"
+                    required
+                >
+            </div>
+
+            <div class="mb-4">
+                <span class="aic-form-label d-block mb-2">Avatar Accent</span>
+                <div class="d-flex gap-2">
+                    {% for color in avatar_colors %}
+                    <label class="aic-color-choice">
+                        <input type="radio" name="avatar_color" value="{{ color }}" {% if loop.first %}checked{% endif %}>
+                        <span class="aic-color-dot aic-avatar-{{ color }}"></span>
+                    </label>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <button type="submit" class="aic-new-chat-btn w-100">Create Account &amp; Continue</button>
+        </form>
+        {% else %}
+        <form method="POST" action="{{ url_for('auth.login') }}" class="aic-auth-form">
+            <input type="hidden" name="next" value="{{ next_url }}">
+
+            <div class="mb-3">
+                <label for="loginUsername" class="aic-form-label">Username</label>
+                <input
+                    id="loginUsername"
+                    name="username"
+                    type="text"
+                    class="form-control aic-form-input"
+                    placeholder="Enter your username"
+                    required
+                    autofocus
+                >
+            </div>
+
+            <div class="mb-4">
+                <label for="loginPassword" class="aic-form-label">Password</label>
+                <input
+                    id="loginPassword"
+                    name="password"
+                    type="password"
+                    class="form-control aic-form-input"
+                    placeholder="Enter your password"
+                    required
+                >
+            </div>
+
+            <button type="submit" class="aic-new-chat-btn w-100">Sign In to AI Circle</button>
+        </form>
+        {% endif %}
+
+        <div class="text-center mt-3">
+            <a href="{{ url_for('main.index') }}" class="aic-see-all-btn">
+                <i class="bi bi-arrow-left"></i>
+                <span>Back to workspace</span>
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

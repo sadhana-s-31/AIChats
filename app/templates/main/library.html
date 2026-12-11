@@ -1,0 +1,1169 @@
+{% extends "base.html" %}
+{% set active_user = current_user_profile if current_user_profile is defined and current_user_profile else none %}
+
+{% block title %}Library — Generated Images | {{ config.get('APP_NAME', 'AI Circle') }}{% endblock %}
+
+{% block content %}
+<div class="aic-app" id="aicAppShell">
+    {% include "components/_sidebar.html" %}
+
+    <div class="aic-backdrop" id="aicSidebarBackdrop" aria-hidden="true"></div>
+
+    <div class="aic-main">
+        <!-- Fixed Minimal Top Header -->
+        <header class="aic-topbar">
+            <div class="d-flex align-items-center gap-2">
+                <button
+                    type="button"
+                    class="aic-icon-btn d-md-none"
+                    data-sidebar-toggle
+                    aria-label="Open menu"
+                >
+                    <i class="bi bi-list"></i>
+                </button>
+                <span class="aic-mobile-brand d-md-none">AI Circle • Library</span>
+            </div>
+
+            <div class="aic-topbar-actions">
+                <a href="{{ url_for('main.index') }}" class="aic-model-btn text-decoration-none">
+                    <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                    <span>Back to Chat</span>
+                </a>
+                {% if not active_user %}
+                <a href="{{ url_for('auth.login', next=url_for('main.library')) }}" class="aic-auth-link">
+                    Sign In
+                </a>
+                {% endif %}
+                <button
+                    type="button"
+                    class="aic-icon-btn"
+                    id="aicThemeToggle"
+                    data-theme-toggle
+                    aria-label="Toggle dark and light theme"
+                    title="Toggle theme"
+                >
+                    <i class="bi bi-sun" data-theme-icon></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Library Gallery Canvas -->
+        <main class="aic-chat-canvas aic-library-canvas">
+            <section class="aic-library-shell" aria-label="Generated images library">
+                <div class="aic-library-header">
+                    <div>
+                        <h1 class="aic-library-title mb-1">Generated Images Library</h1>
+                        <p class="aic-library-subtitle mb-0">
+                            Browse, preview, download, and revisit conversations for images generated in your workspace.
+                        </p>
+                    </div>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        {% set total_imgs = library_total_count|default(generated_images|length) %}
+                        <span class="aic-share-state-badge" id="aicLibraryCountBadge">
+                            Showing {{ generated_images|length }} of {{ total_imgs }} {{ "image" if total_imgs == 1 else "images" }}
+                        </span>
+                        <div class="dropdown" id="aicLibraryExportDropdown">
+                            <button
+                                type="button"
+                                class="aic-model-btn dropdown-toggle"
+                                id="aicLibraryExportBtn"
+                                data-bs-toggle="dropdown"
+                                aria-expanded="false"
+                            >
+                                <i class="bi bi-filetype-json" aria-hidden="true"></i>
+                                <span>Export Library</span>
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end aic-dropdown-menu" aria-labelledby="aicLibraryExportBtn">
+                                <li>
+                                    <button type="button" class="dropdown-item" data-library-export data-export-format="json" data-export-scope="filtered">
+                                        Export Current Results (JSON)
+                                    </button>
+                                </li>
+                                <li>
+                                    <button type="button" class="dropdown-item" data-library-export data-export-format="csv" data-export-scope="filtered">
+                                        Export Current Results (CSV)
+                                    </button>
+                                </li>
+                                <li><hr class="dropdown-divider"></li>
+                                <li>
+                                    <button type="button" class="dropdown-item" data-library-export data-export-format="json" data-export-scope="all">
+                                        Export Entire Library (JSON)
+                                    </button>
+                                </li>
+                                <li>
+                                    <button type="button" class="dropdown-item" data-library-export data-export-format="csv" data-export-scope="all">
+                                        Export Entire Library (CSV)
+                                    </button>
+                                </li>
+                            </ul>
+                        </div>
+                        <button
+                            type="button"
+                            class="aic-model-btn"
+                            id="aicLibraryFindDuplicatesBtn"
+                        >
+                            <i class="bi bi-copy" aria-hidden="true"></i>
+                            <span>Find Duplicates</span>
+                        </button>
+                        <button
+                            type="button"
+                            class="aic-model-btn"
+                            id="aicLibraryFindSimilarBtn"
+                        >
+                            <i class="bi bi-grid-1x2" aria-hidden="true"></i>
+                            <span>Find Similar Images</span>
+                        </button>
+                        <button type="button" class="aic-new-chat-btn px-3" style="width: auto;" data-new-chat>
+                            <i class="bi bi-image" aria-hidden="true"></i>
+                            <span>New Image Chat</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="aic-voice-error d-none" id="aicLibraryNoticeBanner" role="alert">
+                    <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                    <span id="aicLibraryNoticeText"></span>
+                </div>
+
+                <!-- Library Overview Dashboard -->
+                {% set stats = library_stats|default({}) %}
+                <section class="aic-library-overview" id="aicLibraryOverview" aria-label="Library overview and statistics">
+                    <div class="aic-library-overview-top">
+                        <div>
+                            <h2 class="aic-library-overview-heading mb-0">Library Overview</h2>
+                            <small class="text-muted-custom">Click a card, tag, or month to filter your workspace</small>
+                        </div>
+                        <span class="aic-share-state-badge d-none" id="aicLibraryMonthFilterBadge"></span>
+                    </div>
+
+                    <div class="aic-library-stats-grid" id="aicLibraryStatsGrid">
+                        <button type="button" class="aic-library-stat-card" data-overview-filter="all">
+                            <span class="aic-library-stat-label">Total Images</span>
+                            <span class="aic-library-stat-value" id="aicStatTotalImages">{{ stats.get('total_images', 0) }}</span>
+                        </button>
+                        <button type="button" class="aic-library-stat-card" data-overview-filter="active">
+                            <span class="aic-library-stat-label">Active</span>
+                            <span class="aic-library-stat-value" id="aicStatActiveImages">{{ stats.get('active_images', 0) }}</span>
+                        </button>
+                        <button type="button" class="aic-library-stat-card" data-overview-filter="archived">
+                            <span class="aic-library-stat-label">Archived</span>
+                            <span class="aic-library-stat-value" id="aicStatArchivedImages">{{ stats.get('archived_images', 0) }}</span>
+                        </button>
+                        <button type="button" class="aic-library-stat-card" data-overview-filter="favorites">
+                            <span class="aic-library-stat-label">Favorites</span>
+                            <span class="aic-library-stat-value" id="aicStatFavorites">{{ stats.get('favorites_count', 0) }}</span>
+                        </button>
+                        <button type="button" class="aic-library-stat-card" data-overview-filter="collections">
+                            <span class="aic-library-stat-label">Collections</span>
+                            <span class="aic-library-stat-value" id="aicStatCollections">{{ stats.get('collections_count', 0) }}</span>
+                        </button>
+                        <button type="button" class="aic-library-stat-card" data-overview-filter="tags">
+                            <span class="aic-library-stat-label">Custom Tags</span>
+                            <span class="aic-library-stat-value" id="aicStatTags">{{ stats.get('tags_count', 0) }}</span>
+                        </button>
+                    </div>
+
+                    <div class="aic-library-overview-sub" id="aicLibraryOverviewDetails">
+                        <div class="aic-library-overview-block">
+                            <span class="aic-library-details-label">Most-Used Tags</span>
+                            <div class="aic-library-overview-pills" id="aicLibraryOverviewTopTags">
+                                {% if stats.get('top_tags') %}
+                                    {% for t in stats.get('top_tags') %}
+                                    <button type="button" class="aic-library-tag-badge aic-library-overview-pill" data-overview-tag-id="{{ t.id }}">
+                                        <span>{{ t.name }} ({{ t.count }})</span>
+                                    </button>
+                                    {% endfor %}
+                                {% else %}
+                                    <span class="small text-muted-custom">No tags yet</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="aic-library-overview-block">
+                            <span class="aic-library-details-label">Monthly Activity</span>
+                            <div class="aic-library-overview-pills" id="aicLibraryOverviewMonths">
+                                {% if stats.get('monthly_activity') %}
+                                    {% for m in stats.get('monthly_activity') %}
+                                    <button type="button" class="aic-library-col-badge aic-library-overview-pill" data-overview-month="{{ m.month }}">
+                                        <span>{{ m.label }}: {{ m.count }}</span>
+                                    </button>
+                                    {% endfor %}
+                                {% else %}
+                                    <span class="small text-muted-custom">No activity yet</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </section>
+                <script id="aicLibraryStatsState" type="application/json">{{ stats | tojson }}</script>
+
+                <!-- Collections Bar (Create, Filter, Rename & Delete Collections) -->
+                <div class="aic-library-collections-bar" id="aicLibraryCollectionsBar" aria-label="Image collections">
+                    <div class="aic-library-collections-top">
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <span class="aic-form-label mb-0">Collections</span>
+                            <select
+                                id="aicLibraryCollectionFilter"
+                                class="form-select aic-form-input aic-library-filter-select"
+                                aria-label="Filter by collection"
+                            >
+                                <option value="">All collections</option>
+                                {% for col in image_collections|default([]) %}
+                                <option value="{{ col.id }}">{{ col.name }} ({{ col.image_count }})</option>
+                                {% endfor %}
+                            </select>
+                            <button
+                                type="button"
+                                class="aic-model-btn d-none"
+                                id="aicRenameCollectionBtn"
+                                aria-label="Rename selected collection"
+                            >
+                                <i class="bi bi-pencil" aria-hidden="true"></i>
+                                <span>Rename</span>
+                            </button>
+                            <button
+                                type="button"
+                                class="aic-model-btn text-danger-custom d-none"
+                                id="aicDeleteCollectionBtn"
+                                aria-label="Delete selected collection"
+                            >
+                                <i class="bi bi-trash" aria-hidden="true"></i>
+                                <span>Delete</span>
+                            </button>
+                        </div>
+
+                        <button
+                            type="button"
+                            class="aic-model-btn"
+                            id="aicNewCollectionBtn"
+                        >
+                            <i class="bi bi-folder-plus" aria-hidden="true"></i>
+                            <span>New Collection</span>
+                        </button>
+                    </div>
+
+                    <div class="aic-library-col-inline d-none" id="aicCollectionCreateRow">
+                        <input
+                            type="text"
+                            id="aicNewCollectionInput"
+                            class="form-control aic-form-input"
+                            maxlength="80"
+                            placeholder="Collection name (e.g. Wallpapers, Nature)"
+                            aria-label="New collection name"
+                        >
+                        <button type="button" class="aic-new-chat-btn px-3" style="width: auto;" id="aicCreateCollectionConfirmBtn">
+                            Create
+                        </button>
+                        <button type="button" class="aic-model-btn" id="aicCancelCollectionBtn">
+                            Cancel
+                        </button>
+                    </div>
+
+                    <div class="aic-library-col-inline d-none" id="aicCollectionRenameRow">
+                        <input
+                            type="text"
+                            id="aicRenameCollectionInput"
+                            class="form-control aic-form-input"
+                            maxlength="80"
+                            placeholder="Rename collection..."
+                            aria-label="Rename collection"
+                        >
+                        <button type="button" class="aic-new-chat-btn px-3" style="width: auto;" id="aicSaveRenameCollectionBtn">
+                            Save Name
+                        </button>
+                        <button type="button" class="aic-model-btn" id="aicCancelRenameCollectionBtn">
+                            Cancel
+                        </button>
+                    </div>
+
+                    <div class="aic-library-col-inline d-none" id="aicCollectionDeleteRow">
+                        <span class="small text-muted-custom me-auto" id="aicDeleteCollectionPromptText">
+                            Delete this collection? Its images will remain in your Library.
+                        </span>
+                        <button type="button" class="aic-revoke-btn" id="aicConfirmDeleteCollectionBtn">
+                            Confirm Delete
+                        </button>
+                        <button type="button" class="aic-model-btn" id="aicCancelDeleteCollectionBtn">
+                            Cancel
+                        </button>
+                    </div>
+
+                    <div class="aic-voice-error d-none mt-2" id="aicCollectionError" role="alert">
+                        <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                        <span id="aicCollectionErrorText"></span>
+                    </div>
+                </div>
+
+                <script id="aicLibraryCollectionsState" type="application/json">{{ image_collections|default([]) | tojson }}</script>
+                <script id="aicLibraryTagsState" type="application/json">{{ image_tags|default([]) | tojson }}</script>
+                <script id="aicLibraryPaginationState" type="application/json">{{ {
+                    "total_count": library_total_count|default(generated_images|length),
+                    "displayed_count": generated_images|length,
+                    "page_size": library_page_size|default(20),
+                    "has_more": library_has_more|default(false),
+                    "archived_count": library_archived_count|default(0),
+                    "conversations": library_conversations|default([])
+                } | tojson }}</script>
+
+                <!-- Tags Filter, Rename & Delete Bar -->
+                <div class="aic-library-collections-bar" id="aicLibraryTagsBar" aria-label="Custom image tags">
+                    <div class="aic-library-collections-top">
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <span class="aic-form-label mb-0">Tags</span>
+                            <select
+                                id="aicLibraryTagFilter"
+                                class="form-select aic-form-input aic-library-filter-select"
+                                aria-label="Filter by tag"
+                            >
+                                <option value="">All tags</option>
+                                {% for tag in image_tags|default([]) %}
+                                <option value="{{ tag.id }}">{{ tag.name }} ({{ tag.image_count }})</option>
+                                {% endfor %}
+                            </select>
+                            <button
+                                type="button"
+                                class="aic-model-btn d-none"
+                                id="aicRenameTagBtn"
+                                aria-label="Rename selected tag"
+                            >
+                                <i class="bi bi-pencil" aria-hidden="true"></i>
+                                <span>Rename</span>
+                            </button>
+                            <button
+                                type="button"
+                                class="aic-model-btn text-danger-custom d-none"
+                                id="aicDeleteTagBtn"
+                                aria-label="Delete selected tag"
+                            >
+                                <i class="bi bi-trash" aria-hidden="true"></i>
+                                <span>Delete</span>
+                            </button>
+                        </div>
+                        <small class="text-muted-custom">Manage per-image tags inside Details</small>
+                    </div>
+
+                    <div class="aic-library-col-inline d-none" id="aicTagRenameRow">
+                        <input
+                            type="text"
+                            id="aicRenameTagInput"
+                            class="form-control aic-form-input"
+                            maxlength="40"
+                            placeholder="Rename tag..."
+                            aria-label="Rename tag"
+                        >
+                        <button type="button" class="aic-new-chat-btn px-3" style="width: auto;" id="aicSaveRenameTagBtn">
+                            Save Name
+                        </button>
+                        <button type="button" class="aic-model-btn" id="aicCancelRenameTagBtn">
+                            Cancel
+                        </button>
+                    </div>
+
+                    <div class="aic-library-col-inline d-none" id="aicTagDeleteRow">
+                        <span class="small text-muted-custom me-auto" id="aicDeleteTagPromptText">
+                            Delete this tag? Its images will remain in your Library.
+                        </span>
+                        <button type="button" class="aic-revoke-btn" id="aicConfirmDeleteTagBtn">
+                            Confirm Delete
+                        </button>
+                        <button type="button" class="aic-model-btn" id="aicCancelDeleteTagBtn">
+                            Cancel
+                        </button>
+                    </div>
+
+                    <div class="aic-voice-error d-none mt-2" id="aicTagBarError" role="alert">
+                        <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                        <span id="aicTagBarErrorText"></span>
+                    </div>
+                </div>
+
+                {% set has_any_library_images = (generated_images|length > 0) or (library_archived_count|default(0) > 0) %}
+                {% if has_any_library_images %}
+                <!-- Library Search, Conversation Filter & Sort Controls -->
+                <div class="aic-library-toolbar" id="aicLibraryToolbar" role="search" aria-label="Filter and sort generated images">
+                    <div class="aic-library-search-wrap">
+                        <i class="bi bi-search aic-library-search-icon" aria-hidden="true"></i>
+                        <input
+                            type="search"
+                            id="aicLibrarySearchInput"
+                            class="form-control aic-form-input aic-library-search-input"
+                            placeholder="Search by title, note, tag, or prompt..."
+                            aria-label="Search images by title, note, tag, or prompt"
+                        >
+                        <button
+                            type="button"
+                            id="aicLibraryClearSearchBtn"
+                            class="aic-msg-action-btn aic-library-clear-btn d-none"
+                            aria-label="Clear search"
+                            title="Clear search"
+                        >
+                            <i class="bi bi-x-lg" aria-hidden="true"></i>
+                            <span>Clear</span>
+                        </button>
+                    </div>
+
+                    <div class="aic-library-filter-group">
+                        <button
+                            type="button"
+                            id="aicLibraryFavoritesFilterBtn"
+                            class="aic-model-btn aic-library-fav-filter-btn"
+                            aria-pressed="false"
+                            aria-label="Show only favorite images"
+                        >
+                            <i class="bi bi-star-fill" aria-hidden="true"></i>
+                            <span>Favorites</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            id="aicLibraryArchivedFilterBtn"
+                            class="aic-model-btn aic-library-arch-filter-btn"
+                            aria-pressed="false"
+                            aria-label="Show archived images"
+                        >
+                            <i class="bi bi-archive" aria-hidden="true"></i>
+                            <span>Archived</span>
+                            <span class="aic-library-arch-count{% if library_archived_count|default(0) == 0 %} d-none{% endif %}" id="aicLibraryArchivedCountBadge">{{ library_archived_count|default(0) }}</span>
+                        </button>
+
+                        <select
+                            id="aicLibraryConversationFilter"
+                            class="form-select aic-form-input aic-library-filter-select"
+                            aria-label="Filter by conversation"
+                        >
+                            <option value="">All conversations</option>
+                        </select>
+
+                        <select
+                            id="aicLibrarySortSelect"
+                            class="form-select aic-form-input aic-library-sort-select"
+                            aria-label="Sort images"
+                        >
+                            <option value="newest" selected>Newest first</option>
+                            <option value="oldest">Oldest first</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Bulk Selection & ZIP Download Bar -->
+                <div class="aic-library-selection-bar" id="aicLibrarySelectionBar" aria-label="Bulk image selection">
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <span class="aic-share-state-badge" id="aicLibrarySelectedCount">0 selected</span>
+                        <button type="button" class="aic-model-btn" id="aicLibrarySelectAllBtn">
+                            <i class="bi bi-check2-square" aria-hidden="true"></i>
+                            <span>Select All</span>
+                        </button>
+                        <button type="button" class="aic-model-btn" id="aicLibraryClearSelectionBtn" disabled>
+                            <i class="bi bi-x-square" aria-hidden="true"></i>
+                            <span>Clear Selection</span>
+                        </button>
+                    </div>
+                    <button type="button" class="aic-new-chat-btn px-3" style="width: auto;" id="aicLibraryDownloadSelectedBtn" disabled>
+                        <i class="bi bi-file-earmark-zip" aria-hidden="true"></i>
+                        <span>Download Selected</span>
+                    </button>
+                </div>
+
+                <!-- Side-by-Side Comparison Dock Bar -->
+                <div class="aic-library-compare-bar d-none" id="aicLibraryCompareBar" aria-label="Image comparison selection">
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <i class="bi bi-columns-gap" aria-hidden="true"></i>
+                        <span class="small fw-medium" id="aicLibraryCompareStatusText">Select 2 images to compare</span>
+                    </div>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <button type="button" class="aic-new-chat-btn px-3" style="width: auto;" id="aicLibraryOpenCompareBtn" disabled>
+                            <i class="bi bi-columns-gap" aria-hidden="true"></i>
+                            <span>Compare Selected (0/2)</span>
+                        </button>
+                        <button type="button" class="aic-model-btn" id="aicLibraryClearCompareBtn">
+                            <span>Clear</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="aic-library-grid{% if not generated_images %} d-none{% endif %}" id="aicLibraryGrid" role="list">
+                    {% for img in generated_images %}
+                    <article
+                        class="aic-library-card{% if img.is_archived %} is-archived{% endif %}"
+                        role="listitem"
+                        data-image-token="{{ img.token }}"
+                        data-prompt="{{ img.prompt }}"
+                        data-custom-title="{{ img.custom_title or '' }}"
+                        data-personal-note="{{ img.personal_note or '' }}"
+                        data-archived="{{ 'true' if img.is_archived else 'false' }}"
+                        data-conversation-id="{{ img.conversation_id }}"
+                        data-conversation-title="{{ img.conversation_title }}"
+                        data-created-at="{{ img.created_at or '' }}"
+                        data-favorited="{{ 'true' if img.is_favorite else 'false' }}"
+                        data-collections="{{ img.collection_ids|default([])|join(',') }}"
+                        data-tags="{{ img.tags|default([])|map(attribute='id')|join(',') }}"
+                        data-orig-index="{{ loop.index0 }}"
+                    >
+                        <div class="aic-library-thumb-wrap">
+                            <label class="aic-library-select-label" title="Select image">
+                                <input
+                                    type="checkbox"
+                                    class="form-check-input aic-library-select-checkbox"
+                                    data-library-select
+                                    data-image-token="{{ img.token }}"
+                                    aria-label="Select image: {{ img.prompt }}"
+                                >
+                            </label>
+                            <span class="aic-library-archived-badge{% if not img.is_archived %} d-none{% endif %}" data-card-archived-badge>
+                                <i class="bi bi-archive-fill" aria-hidden="true"></i>
+                                <span>Archived</span>
+                            </span>
+                            <button
+                                type="button"
+                                class="aic-library-thumb-btn"
+                                data-library-view
+                                data-image-url="{{ img.image_url }}"
+                                data-download-url="{{ img.download_url }}"
+                                data-download-filename="{{ img.download_filename }}"
+                                data-prompt="{{ img.prompt }}"
+                                data-created-at="{{ img.created_at or '' }}"
+                                data-created-label="{{ img.created_date_label }}"
+                                data-conversation-id="{{ img.conversation_id }}"
+                                data-conversation-url="{{ img.conversation_url }}"
+                                data-conversation-title="{{ img.conversation_title }}"
+                                aria-label="View image: {{ img.prompt }}"
+                            >
+                                <img
+                                    src="{{ img.image_url }}"
+                                    class="aic-library-thumb"
+                                    loading="lazy"
+                                    alt="{{ img.prompt }}"
+                                >
+                            </button>
+                            <button
+                                type="button"
+                                class="aic-library-fav-btn{% if img.is_favorite %} is-favorited{% endif %}"
+                                data-library-favorite
+                                data-image-token="{{ img.token }}"
+                                aria-pressed="{{ 'true' if img.is_favorite else 'false' }}"
+                                aria-label="{{ 'Remove from favorites' if img.is_favorite else 'Add to favorites' }}"
+                                title="{{ 'Remove from favorites' if img.is_favorite else 'Add to favorites' }}"
+                            >
+                                <i class="bi {{ 'bi-star-fill' if img.is_favorite else 'bi-star' }}" aria-hidden="true"></i>
+                            </button>
+                        </div>
+
+                        <div class="aic-library-card-body">
+                            {% set card_display_title = img.custom_title or img.prompt %}
+                            <p class="aic-library-prompt" title="{{ card_display_title }}" data-card-title>{{ card_display_title }}</p>
+                            <div class="aic-library-meta">
+                                <span class="aic-library-date" data-created-iso="{{ img.created_at or '' }}">
+                                    <i class="bi bi-calendar3" aria-hidden="true"></i>
+                                    <span>{{ img.created_date_label }}</span>
+                                </span>
+                                <span class="aic-library-conv-name" title="{{ img.conversation_title }}">
+                                    {{ img.conversation_title }}
+                                </span>
+                            </div>
+
+                            <div class="aic-library-note-chip{% if not img.personal_note %} d-none{% endif %}" data-card-note-chip>
+                                <i class="bi bi-journal-text" aria-hidden="true"></i>
+                                <span data-card-note-text>{{ img.personal_note or '' }}</span>
+                            </div>
+
+                            <div class="aic-library-card-collections" data-card-collections></div>
+                            <div class="aic-library-card-tags" data-card-tags></div>
+
+                            <div class="aic-library-card-actions">
+                                <button
+                                    type="button"
+                                    class="aic-msg-action-btn aic-library-action-btn"
+                                    data-library-view
+                                    data-image-url="{{ img.image_url }}"
+                                    data-download-url="{{ img.download_url }}"
+                                    data-download-filename="{{ img.download_filename }}"
+                                    data-prompt="{{ img.prompt }}"
+                                    data-created-at="{{ img.created_at or '' }}"
+                                    data-created-label="{{ img.created_date_label }}"
+                                    data-conversation-id="{{ img.conversation_id }}"
+                                    data-conversation-url="{{ img.conversation_url }}"
+                                    data-conversation-title="{{ img.conversation_title }}"
+                                >
+                                    <i class="bi bi-arrows-fullscreen" aria-hidden="true"></i>
+                                    <span>View</span>
+                                </button>
+
+                                <button
+                                    type="button"
+                                    class="aic-msg-action-btn aic-library-action-btn"
+                                    data-library-details
+                                    data-image-token="{{ img.token }}"
+                                >
+                                    <i class="bi bi-info-circle" aria-hidden="true"></i>
+                                    <span>Details</span>
+                                </button>
+
+                                <button
+                                    type="button"
+                                    class="aic-msg-action-btn aic-library-action-btn"
+                                    data-library-compare
+                                    data-image-token="{{ img.token }}"
+                                    aria-pressed="false"
+                                >
+                                    <i class="bi bi-columns-gap" aria-hidden="true"></i>
+                                    <span>Compare</span>
+                                </button>
+
+                                <a
+                                    href="{{ img.download_url }}"
+                                    download="{{ img.download_filename }}"
+                                    class="aic-msg-action-btn aic-library-action-btn text-decoration-none"
+                                    data-library-download
+                                >
+                                    <i class="bi bi-download" aria-hidden="true"></i>
+                                    <span>Save Image</span>
+                                </a>
+
+                                <button
+                                    type="button"
+                                    class="aic-msg-action-btn aic-library-action-btn aic-library-reuse-btn"
+                                    data-library-reuse
+                                    data-conversation-id="{{ img.conversation_id }}"
+                                    data-conversation-url="{{ img.conversation_url }}"
+                                    data-prompt="{{ img.prompt }}"
+                                >
+                                    <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                                    <span>Use Prompt Again</span>
+                                </button>
+
+                                <div class="dropdown aic-library-col-dropdown">
+                                    <button
+                                        type="button"
+                                        class="aic-msg-action-btn aic-library-action-btn dropdown-toggle"
+                                        data-bs-toggle="dropdown"
+                                        aria-expanded="false"
+                                        data-library-col-toggle
+                                    >
+                                        <i class="bi bi-folder-plus" aria-hidden="true"></i>
+                                        <span>Collection</span>
+                                    </button>
+                                    <ul class="dropdown-menu aic-dropdown-menu aic-library-col-menu" data-library-col-menu></ul>
+                                </div>
+
+                                <button
+                                    type="button"
+                                    class="aic-msg-action-btn aic-library-action-btn"
+                                    data-library-archive
+                                    data-image-token="{{ img.token }}"
+                                    aria-pressed="{{ 'true' if img.is_archived else 'false' }}"
+                                >
+                                    <i class="bi {{ 'bi-arrow-counterclockwise' if img.is_archived else 'bi-archive' }}" aria-hidden="true"></i>
+                                    <span>{{ 'Restore' if img.is_archived else 'Archive' }}</span>
+                                </button>
+
+                                <a
+                                    href="{{ img.conversation_url }}"
+                                    class="aic-msg-action-btn aic-library-action-btn text-decoration-none ms-auto"
+                                    data-library-open-chat
+                                >
+                                    <i class="bi bi-chat-left-text" aria-hidden="true"></i>
+                                    <span>Open Chat</span>
+                                </a>
+                            </div>
+                        </div>
+                    </article>
+                    {% endfor %}
+                </div>
+
+                <div class="aic-library-load-more-wrap{% if not library_has_more %} d-none{% endif %}" id="aicLibraryLoadMoreWrap">
+                    <button
+                        type="button"
+                        class="aic-model-btn aic-library-load-more-btn"
+                        id="aicLibraryLoadMoreBtn"
+                        {% if not library_has_more %}disabled{% endif %}
+                    >
+                        <i class="bi bi-plus-circle" aria-hidden="true"></i>
+                        <span>Load More</span>
+                    </button>
+                </div>
+
+                <div class="aic-library-empty{% if generated_images %} d-none{% endif %}" id="aicLibraryNoResults" role="status">
+                    <div class="aic-library-empty-icon">
+                        <i class="bi bi-search" aria-hidden="true"></i>
+                    </div>
+                    <h2 class="h5 fw-semibold mb-1">{% if not generated_images and library_archived_count|default(0) > 0 %}All images are archived{% else %}No images match your search{% endif %}</h2>
+                    <p class="text-muted-custom mb-3" id="aicLibraryNoResultsText">
+                        {% if not generated_images and library_archived_count|default(0) > 0 %}Use the Archived filter above to view or restore archived images.{% else %}Try a different prompt, tag, note keyword, or switch filters.{% endif %}
+                    </p>
+                    <button type="button" class="aic-model-btn" id="aicLibraryResetFiltersBtn">
+                        <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                        <span>Clear Search &amp; Filters</span>
+                    </button>
+                </div>
+                {% else %}
+                <div class="aic-library-empty" id="aicLibraryEmptyState" role="status">
+                    <div class="aic-library-empty-icon">
+                        <i class="bi bi-images" aria-hidden="true"></i>
+                    </div>
+                    <h2 class="h5 fw-semibold mb-1">No generated images yet</h2>
+                    <p class="text-muted-custom mb-3">
+                        Images you create in chats using the Image button or <code>/imagine</code> will appear here.
+                    </p>
+                    <a href="{{ url_for('main.index') }}" class="aic-new-chat-btn px-4 text-decoration-none" style="width: auto;">
+                        <i class="bi bi-stars" aria-hidden="true"></i>
+                        <span>Start Generating Images</span>
+                    </a>
+                </div>
+                {% endif %}
+            </section>
+        </main>
+    </div>
+</div>
+
+<!-- Full-Size Image Viewer Modal -->
+<div class="modal fade" id="aicLibraryPreviewModal" tabindex="-1" aria-labelledby="aicLibraryModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content aic-modal-content">
+            <div class="modal-header border-bottom-custom">
+                <div class="pe-3">
+                    <h5 class="modal-title fw-semibold mb-0" id="aicLibraryModalTitle">Generated Image</h5>
+                    <small class="text-muted-custom" id="aicLibraryModalMeta"></small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body text-center">
+                <img src="" alt="Generated image preview" class="aic-library-modal-img" id="aicLibraryModalImg">
+                <p class="aic-library-modal-prompt text-start mt-3 mb-0" id="aicLibraryModalPrompt"></p>
+                <div class="aic-voice-error d-none mt-2 text-start" id="aicLibraryModalNotice" role="alert">
+                    <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                    <span id="aicLibraryModalNoticeText"></span>
+                </div>
+            </div>
+            <div class="modal-footer border-top-custom d-flex justify-content-between flex-wrap gap-2">
+                <div class="d-flex gap-2 flex-wrap">
+                    <a href="#" class="aic-model-btn text-decoration-none" id="aicLibraryModalChatLink">
+                        <i class="bi bi-chat-left-text" aria-hidden="true"></i>
+                        <span>Open Conversation</span>
+                    </a>
+                    <button
+                        type="button"
+                        class="aic-model-btn"
+                        id="aicLibraryModalReuseBtn"
+                        data-library-reuse
+                        data-conversation-id=""
+                        data-conversation-url=""
+                        data-prompt=""
+                    >
+                        <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                        <span>Use Prompt Again</span>
+                    </button>
+                    <button
+                        type="button"
+                        class="aic-model-btn"
+                        id="aicLibraryModalDetailsBtn"
+                        data-library-details
+                        data-image-token=""
+                    >
+                        <i class="bi bi-info-circle" aria-hidden="true"></i>
+                        <span>Details</span>
+                    </button>
+                </div>
+                <div class="d-flex gap-2">
+                    <a href="#" download="ai-circle-image.png" class="aic-new-chat-btn px-3 text-decoration-none" style="width: auto;" id="aicLibraryModalDownloadLink">
+                        <i class="bi bi-download" aria-hidden="true"></i>
+                        <span>Save Image</span>
+                    </a>
+                    <button type="button" class="aic-model-btn" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Image Details Modal -->
+<div class="modal fade" id="aicLibraryDetailsModal" tabindex="-1" aria-labelledby="aicLibraryDetailsTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content aic-modal-content">
+            <div class="modal-header border-bottom-custom">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <div>
+                        <h5 class="modal-title fw-semibold mb-0" id="aicLibraryDetailsTitle">Image Details</h5>
+                        <small class="text-muted-custom" id="aicLibraryDetailsSubtitle">Generated image metadata</small>
+                    </div>
+                    <span class="aic-library-annot-badge aic-library-archived-pill d-none" id="aicLibraryDetailsArchivedBadge">Archived</span>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="aic-library-details-loading d-none" id="aicLibraryDetailsLoading" role="status">
+                    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                    <span>Loading image details...</span>
+                </div>
+
+                <div class="aic-voice-error d-none" id="aicLibraryDetailsError" role="alert">
+                    <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                    <span id="aicLibraryDetailsErrorText"></span>
+                </div>
+
+                <div class="d-none" id="aicLibraryDetailsContent">
+                    <div class="aic-library-annot-card mb-3" id="aicLibraryDetailsAnnotSection">
+                        <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="aic-library-details-label">Title &amp; Personal Note</span>
+                                <span class="aic-library-annot-badge d-none" id="aicLibraryDetailsTitleBadge">Custom title</span>
+                            </div>
+                            <div class="d-flex align-items-center gap-1">
+                                <button type="button" class="aic-msg-action-btn" id="aicLibraryEditAnnotBtn">
+                                    <i class="bi bi-pencil" aria-hidden="true"></i>
+                                    <span>Edit</span>
+                                </button>
+                                <button type="button" class="aic-msg-action-btn d-none" id="aicLibraryClearAnnotBtn">
+                                    <i class="bi bi-eraser" aria-hidden="true"></i>
+                                    <span>Clear</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="aicLibraryDetailsAnnotView">
+                            <div class="aic-library-details-title-text" id="aicLibraryDetailsDisplayTitle"></div>
+                            <div class="aic-library-details-note-text mt-2" id="aicLibraryDetailsNote">No personal note added yet.</div>
+                        </div>
+
+                        <form class="d-none" id="aicLibraryDetailsAnnotForm" novalidate>
+                            <div class="mb-2">
+                                <label for="aicLibraryTitleInput" class="form-label small fw-medium mb-1">Custom Title <span class="text-muted-custom">(optional)</span></label>
+                                <input
+                                    type="text"
+                                    id="aicLibraryTitleInput"
+                                    class="form-control aic-form-input"
+                                    maxlength="120"
+                                    placeholder="Leave blank to show the prompt as title..."
+                                >
+                            </div>
+                            <div class="mb-2">
+                                <label for="aicLibraryNoteInput" class="form-label small fw-medium mb-1">Private Note <span class="text-muted-custom">(visible only to you)</span></label>
+                                <textarea
+                                    id="aicLibraryNoteInput"
+                                    class="form-control aic-form-input"
+                                    rows="3"
+                                    maxlength="1000"
+                                    placeholder="Write a personal note, remix ideas, or tags..."
+                                ></textarea>
+                            </div>
+                            <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap">
+                                <small class="text-muted-custom" id="aicLibraryAnnotCharHint">0/120 title • 0/1000 note</small>
+                                <div class="d-flex gap-2">
+                                    <button type="button" class="aic-model-btn" id="aicLibraryCancelAnnotBtn">Cancel</button>
+                                    <button type="submit" class="aic-new-chat-btn px-3" style="width: auto;" id="aicLibrarySaveAnnotBtn">Save</button>
+                                </div>
+                            </div>
+                        </form>
+
+                        <div class="aic-voice-error d-none mt-2" id="aicLibraryAnnotError" role="alert">
+                            <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                            <span id="aicLibraryAnnotErrorText"></span>
+                        </div>
+                    </div>
+
+                    <div class="aic-library-annot-card mb-3" id="aicLibraryDetailsTagsSection">
+                        <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                            <span class="aic-library-details-label">Custom Tags</span>
+                            <small class="text-muted-custom">Private to you</small>
+                        </div>
+                        <div class="aic-library-card-tags mb-2" id="aicLibraryDetailsTagsList"></div>
+                        <form class="d-flex gap-2 align-items-center" id="aicLibraryTagAddForm" novalidate>
+                            <input
+                                type="text"
+                                id="aicLibraryTagInput"
+                                class="form-control aic-form-input"
+                                maxlength="40"
+                                placeholder="Add a tag (e.g. watercolor, portrait)..."
+                                aria-label="Add custom tag"
+                            >
+                            <button type="submit" class="aic-model-btn" id="aicLibraryTagAddBtn">
+                                <i class="bi bi-tag" aria-hidden="true"></i>
+                                <span>Add</span>
+                            </button>
+                        </form>
+                        <div class="aic-voice-error d-none mt-2" id="aicLibraryTagError" role="alert">
+                            <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                            <span id="aicLibraryTagErrorText"></span>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="aic-library-details-label mb-1">Full Prompt</div>
+                        <div class="aic-library-details-prompt" id="aicLibraryDetailsPrompt"></div>
+                    </div>
+
+                    <dl class="aic-library-details-grid mb-0">
+                        <div class="aic-library-details-item">
+                            <dt class="aic-library-details-label">Dimensions</dt>
+                            <dd class="aic-library-details-value" id="aicLibraryDetailsDimensions">—</dd>
+                        </div>
+                        <div class="aic-library-details-item">
+                            <dt class="aic-library-details-label">File Size</dt>
+                            <dd class="aic-library-details-value" id="aicLibraryDetailsSize">—</dd>
+                        </div>
+                        <div class="aic-library-details-item">
+                            <dt class="aic-library-details-label">Created</dt>
+                            <dd class="aic-library-details-value" id="aicLibraryDetailsDate">—</dd>
+                        </div>
+                        <div class="aic-library-details-item">
+                            <dt class="aic-library-details-label">Format</dt>
+                            <dd class="aic-library-details-value" id="aicLibraryDetailsFormat">—</dd>
+                        </div>
+                        <div class="aic-library-details-item aic-library-details-item-wide">
+                            <dt class="aic-library-details-label">Original Conversation</dt>
+                            <dd class="aic-library-details-value">
+                                <a href="#" class="text-decoration-none aic-library-details-conv-link" id="aicLibraryDetailsConversation">—</a>
+                            </dd>
+                        </div>
+                        <div class="aic-library-details-item aic-library-details-item-wide">
+                            <dt class="aic-library-details-label">Model</dt>
+                            <dd class="aic-library-details-value" id="aicLibraryDetailsModel">—</dd>
+                        </div>
+                    </dl>
+
+                    <div class="aic-voice-error d-none mt-3" id="aicLibraryDetailsNotice" role="alert">
+                        <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                        <span id="aicLibraryDetailsNoticeText"></span>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-top-custom d-flex justify-content-between flex-wrap gap-2">
+                <div class="d-flex gap-2 flex-wrap">
+                    <a href="#" class="aic-model-btn text-decoration-none" id="aicLibraryDetailsChatLink">
+                        <i class="bi bi-chat-left-text" aria-hidden="true"></i>
+                        <span>Open Chat</span>
+                    </a>
+                    <button
+                        type="button"
+                        class="aic-model-btn"
+                        id="aicLibraryDetailsReuseBtn"
+                        data-library-reuse
+                        data-conversation-id=""
+                        data-conversation-url=""
+                        data-prompt=""
+                    >
+                        <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                        <span>Use Prompt Again</span>
+                    </button>
+                    <button
+                        type="button"
+                        class="aic-model-btn"
+                        id="aicLibraryDetailsArchiveBtn"
+                        data-library-details-archive
+                        data-image-token=""
+                    >
+                        <i class="bi bi-archive" aria-hidden="true"></i>
+                        <span>Archive</span>
+                    </button>
+                </div>
+                <div class="d-flex gap-2">
+                    <a href="#" download="ai-circle-image.png" class="aic-new-chat-btn px-3 text-decoration-none" style="width: auto;" id="aicLibraryDetailsDownloadLink">
+                        <i class="bi bi-download" aria-hidden="true"></i>
+                        <span>Save Image</span>
+                    </a>
+                    <button type="button" class="aic-model-btn" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Exact Duplicates Modal -->
+<div class="modal fade" id="aicLibraryDuplicatesModal" tabindex="-1" aria-labelledby="aicLibraryDuplicatesTitle" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content aic-modal-content">
+            <div class="modal-header border-bottom-custom">
+                <div>
+                    <h5 class="modal-title fw-semibold mb-0" id="aicLibraryDuplicatesTitle">Exact Duplicate Images</h5>
+                    <small class="text-muted-custom" id="aicLibraryDuplicatesSummary">Grouped by identical SHA-256 image content</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="aic-library-details-loading d-none" id="aicLibraryDuplicatesLoading" role="status">
+                    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                    <span>Scanning images for exact duplicates...</span>
+                </div>
+                <div class="aic-voice-error d-none" id="aicLibraryDuplicatesError" role="alert">
+                    <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                    <span id="aicLibraryDuplicatesErrorText"></span>
+                </div>
+                <div class="aic-library-empty d-none py-4" id="aicLibraryDuplicatesEmpty" role="status">
+                    <div class="aic-library-empty-icon"><i class="bi bi-check2-circle" aria-hidden="true"></i></div>
+                    <h3 class="h6 fw-semibold mb-1">No exact duplicate images found</h3>
+                    <p class="text-muted-custom mb-0">Every scanned image in your authorized Library has unique file bytes.</p>
+                </div>
+                <div class="aic-library-scan-groups" id="aicLibraryDuplicatesList"></div>
+            </div>
+            <div class="modal-footer border-top-custom">
+                <button type="button" class="aic-model-btn" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Visually Similar Images Modal -->
+<div class="modal fade" id="aicLibrarySimilarModal" tabindex="-1" aria-labelledby="aicLibrarySimilarTitle" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content aic-modal-content">
+            <div class="modal-header border-bottom-custom d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <h5 class="modal-title fw-semibold mb-0" id="aicLibrarySimilarTitle">Visually Similar Images</h5>
+                    <small class="text-muted-custom" id="aicLibrarySimilarSummary">Grouped using 64-bit perceptual hashing across formats and sizes</small>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <label for="aicLibrarySimilarThresholdSelect" class="small text-muted-custom mb-0">Sensitivity</label>
+                    <select id="aicLibrarySimilarThresholdSelect" class="form-select aic-form-input aic-library-sort-select">
+                        <option value="5">Strict (≤ 5)</option>
+                        <option value="10" selected>Balanced (≤ 10)</option>
+                        <option value="14">Broad (≤ 14)</option>
+                        <option value="18">Loose (≤ 18)</option>
+                    </select>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+            </div>
+            <div class="modal-body">
+                <div class="aic-library-details-loading d-none" id="aicLibrarySimilarLoading" role="status">
+                    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                    <span>Computing perceptual hashes for similar images...</span>
+                </div>
+                <div class="aic-voice-error d-none" id="aicLibrarySimilarError" role="alert">
+                    <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                    <span id="aicLibrarySimilarErrorText"></span>
+                </div>
+                <div class="aic-library-empty d-none py-4" id="aicLibrarySimilarEmpty" role="status">
+                    <div class="aic-library-empty-icon"><i class="bi bi-grid-1x2" aria-hidden="true"></i></div>
+                    <h3 class="h6 fw-semibold mb-1">No visually similar images found</h3>
+                    <p class="text-muted-custom mb-0">Try loosening sensitivity above to match images with broader visual differences.</p>
+                </div>
+                <div class="aic-library-scan-groups" id="aicLibrarySimilarList"></div>
+            </div>
+            <div class="modal-footer border-top-custom">
+                <button type="button" class="aic-model-btn" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Side-by-Side Image Comparison Modal -->
+<div class="modal fade" id="aicLibraryCompareModal" tabindex="-1" aria-labelledby="aicLibraryCompareTitle" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content aic-modal-content">
+            <div class="modal-header border-bottom-custom d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <h5 class="modal-title fw-semibold mb-0" id="aicLibraryCompareTitle">Side-by-Side Image Comparison</h5>
+                    <small class="text-muted-custom">Compare prompts, dimensions, and actions without modifying originals</small>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <button type="button" class="aic-model-btn" id="aicLibraryCompareSwapBtn">
+                        <i class="bi bi-arrow-left-right" aria-hidden="true"></i>
+                        <span>Swap Sides</span>
+                    </button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+            </div>
+            <div class="modal-body">
+                <div class="aic-library-details-loading d-none" id="aicLibraryCompareLoading" role="status">
+                    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                    <span>Loading images for comparison...</span>
+                </div>
+                <div class="aic-voice-error d-none" id="aicLibraryCompareError" role="alert">
+                    <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                    <span id="aicLibraryCompareErrorText"></span>
+                </div>
+                <div class="aic-compare-grid" id="aicLibraryCompareGrid">
+                    <div class="aic-compare-pane" id="aicComparePaneLeft" data-compare-pane="left">
+                        <div class="aic-compare-img-wrap">
+                            <img src="" alt="" class="aic-compare-img" data-compare-img>
+                        </div>
+                        <div class="aic-compare-meta-body">
+                            <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap">
+                                <h6 class="aic-compare-title mb-0" data-compare-title>—</h6>
+                                <div class="d-flex gap-1 align-items-center">
+                                    <span class="aic-library-annot-badge d-none" data-compare-fav-badge>Favorited</span>
+                                    <span class="aic-library-annot-badge d-none" data-compare-arch-badge>Archived</span>
+                                </div>
+                            </div>
+                            <p class="aic-compare-prompt mb-2" data-compare-prompt>—</p>
+                            <div class="aic-compare-specs mb-2">
+                                <span data-compare-dimensions>—</span>
+                                <span data-compare-date>—</span>
+                            </div>
+                            <div class="aic-library-card-actions">
+                                <button type="button" class="aic-msg-action-btn" data-compare-favorite>
+                                    <i class="bi bi-star" aria-hidden="true"></i>
+                                    <span>Favorite</span>
+                                </button>
+                                <button type="button" class="aic-msg-action-btn" data-compare-archive>
+                                    <i class="bi bi-archive" aria-hidden="true"></i>
+                                    <span>Archive</span>
+                                </button>
+                                <button type="button" class="aic-msg-action-btn" data-compare-details>
+                                    <i class="bi bi-info-circle" aria-hidden="true"></i>
+                                    <span>Details</span>
+                                </button>
+                                <a href="#" class="aic-msg-action-btn text-decoration-none ms-auto" data-compare-chat>
+                                    <i class="bi bi-chat-left-text" aria-hidden="true"></i>
+                                    <span>Open Chat</span>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="aic-compare-pane" id="aicComparePaneRight" data-compare-pane="right">
+                        <div class="aic-compare-img-wrap">
+                            <img src="" alt="" class="aic-compare-img" data-compare-img>
+                        </div>
+                        <div class="aic-compare-meta-body">
+                            <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap">
+                                <h6 class="aic-compare-title mb-0" data-compare-title>—</h6>
+                                <div class="d-flex gap-1 align-items-center">
+                                    <span class="aic-library-annot-badge d-none" data-compare-fav-badge>Favorited</span>
+                                    <span class="aic-library-annot-badge d-none" data-compare-arch-badge>Archived</span>
+                                </div>
+                            </div>
+                            <p class="aic-compare-prompt mb-2" data-compare-prompt>—</p>
+                            <div class="aic-compare-specs mb-2">
+                                <span data-compare-dimensions>—</span>
+                                <span data-compare-date>—</span>
+                            </div>
+                            <div class="aic-library-card-actions">
+                                <button type="button" class="aic-msg-action-btn" data-compare-favorite>
+                                    <i class="bi bi-star" aria-hidden="true"></i>
+                                    <span>Favorite</span>
+                                </button>
+                                <button type="button" class="aic-msg-action-btn" data-compare-archive>
+                                    <i class="bi bi-archive" aria-hidden="true"></i>
+                                    <span>Archive</span>
+                                </button>
+                                <button type="button" class="aic-msg-action-btn" data-compare-details>
+                                    <i class="bi bi-info-circle" aria-hidden="true"></i>
+                                    <span>Details</span>
+                                </button>
+                                <a href="#" class="aic-msg-action-btn text-decoration-none ms-auto" data-compare-chat>
+                                    <i class="bi bi-chat-left-text" aria-hidden="true"></i>
+                                    <span>Open Chat</span>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-top-custom">
+                <button type="button" class="aic-model-btn" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Non-intrusive Status Toast -->
+<div class="toast-container position-fixed bottom-0 end-0 p-3 aic-toast-container">
+    <div id="aicStatusToast" class="toast aic-toast align-items-center border-0" role="status" aria-live="polite" aria-atomic="true">
+        <div class="d-flex">
+            <div class="toast-body d-flex align-items-center gap-2">
+                <i class="bi bi-stars aic-toast-icon"></i>
+                <span id="aicStatusToastText">Ready.</span>
+            </div>
+            <button type="button" class="btn-close me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+        </div>
+    </div>
+</div>
+{% endblock %}

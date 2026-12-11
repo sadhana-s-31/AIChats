@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }} — AI Circle{% endblock %}
+
+{% block content %}
+<div class="aic-auth-page">
+    <div class="aic-ambient-bg" aria-hidden="true">
+        <span class="aic-star-dot aic-star-1"></span>
+        <span class="aic-star-dot aic-star-2"></span>
+    </div>
+
+    <div class="aic-auth-card text-center">
+        <div class="aic-hero-orb mb-3" style="width: 64px; height: 64px;">
+            <div class="aic-hero-glow"></div>
+            <div class="aic-action-icon aic-icon-purple" style="width: 56px; height: 56px; font-size: 1.4rem; position: relative;">
+                <i class="bi bi-shield-lock"></i>
+            </div>
+        </div>
+        <h1 class="h4 fw-bold mb-2">{{ title }}</h1>
+        <p class="text-muted-custom fs-6 mb-4">{{ message }}</p>
+
+        <div class="d-flex flex-column gap-2">
+            {% if show_login %}
+            <a href="{{ url_for('auth.login', next=next_url) }}" class="aic-new-chat-btn text-decoration-none">
+                <i class="bi bi-box-arrow-in-right"></i>
+                <span>Sign In to Continue</span>
+            </a>
+            {% endif %}
+            <a href="{{ url_for('main.index') }}" class="aic-model-btn justify-content-center text-decoration-none py-2">
+                <i class="bi bi-house-door"></i>
+                <span>Go to AI Circle Home</span>
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

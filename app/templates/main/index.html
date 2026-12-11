@@ -1,0 +1,883 @@
+{% extends "base.html" %}
+
+{% block title %}AI Circle — Collaborative AI Workspace{% endblock %}
+
+{% block content %}
+{% set active_user = current_user_profile if current_user_profile is defined and current_user_profile else none %}
+{% set display_name = active_user.display_name if active_user else "Guest User" %}
+{% set user_initial = active_user.initials if active_user else "G" %}
+
+<div class="aic-app" id="aicAppShell">
+    <!-- Mobile Sidebar Backdrop -->
+    <div class="aic-backdrop" id="aicSidebarBackdrop" aria-hidden="true"></div>
+
+    <!-- Fixed / Collapsible Left Sidebar -->
+    {% include "components/_sidebar.html" %}
+
+    <!-- Main Workspace Area -->
+    <div class="aic-main">
+        <!-- Subtle Atmospheric Background Orbits & Starlight Dots -->
+        <div class="aic-ambient-bg" aria-hidden="true">
+            <svg class="aic-ambient-arcs" viewBox="0 0 1200 720" preserveAspectRatio="xMidYMid slice" fill="none">
+                <ellipse cx="600" cy="360" rx="460" ry="260" transform="rotate(-14 600 360)" stroke="url(#arcStroke1)" stroke-width="1"/>
+                <ellipse cx="600" cy="360" rx="640" ry="370" transform="rotate(10 600 360)" stroke="url(#arcStroke2)" stroke-width="1"/>
+                <defs>
+                    <linearGradient id="arcStroke1" x1="140" y1="100" x2="1060" y2="620" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#7c3aed" stop-opacity="0"/>
+                        <stop offset="50%" stop-color="#8b5cf6" stop-opacity="0.22"/>
+                        <stop offset="100%" stop-color="#6366f1" stop-opacity="0"/>
+                    </linearGradient>
+                    <linearGradient id="arcStroke2" x1="80" y1="540" x2="1120" y2="180" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#6366f1" stop-opacity="0"/>
+                        <stop offset="50%" stop-color="#a855f7" stop-opacity="0.14"/>
+                        <stop offset="100%" stop-color="#6366f1" stop-opacity="0"/>
+                    </linearGradient>
+                </defs>
+            </svg>
+            <span class="aic-star-dot aic-star-1"></span>
+            <span class="aic-star-dot aic-star-2"></span>
+            <span class="aic-star-dot aic-star-3"></span>
+        </div>
+
+        <!-- Top Controls Bar -->
+        <header class="aic-topbar">
+            <div class="aic-topbar-left">
+                <button
+                    type="button"
+                    class="aic-icon-btn aic-expand-btn"
+                    data-sidebar-toggle
+                    aria-label="Expand sidebar"
+                    title="Open sidebar"
+                >
+                    <i class="bi bi-layout-sidebar"></i>
+                </button>
+            </div>
+
+            <div class="aic-topbar-right">
+                <!-- Light / Dark Theme Toggle -->
+                <button
+                    type="button"
+                    class="aic-top-icon-btn"
+                    data-theme-toggle
+                    aria-label="Toggle light or dark theme"
+                    title="Switch light/dark theme"
+                >
+                    <i class="bi bi-sun" data-theme-icon></i>
+                </button>
+
+                <!-- User Avatar + Profile Dropdown -->
+                <div class="dropdown">
+                    <button
+                        type="button"
+                        class="aic-top-profile-btn"
+                        data-bs-toggle="dropdown"
+                        aria-expanded="false"
+                        aria-label="Open profile menu"
+                    >
+                        <span class="aic-top-avatar">{{ user_initial }}</span>
+                        <i class="bi bi-chevron-down aic-top-caret"></i>
+                    </button>
+
+                    <ul class="dropdown-menu dropdown-menu-end aic-dropdown-menu">
+                        <li class="px-3 py-2">
+                            <div class="fw-semibold small">{{ display_name }}</div>
+                            <div class="text-muted-custom">{{ "@" + active_user.username if active_user else "Guest preview session" }}</div>
+                        </li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li>
+                            <button
+                                type="button"
+                                class="dropdown-item"
+                                data-missing-route="/settings"
+                                data-feature-name="Profile & Customization"
+                            >
+                                <i class="bi bi-person me-2"></i>Profile &amp; Nickname
+                            </button>
+                        </li>
+                        <li>
+                            <button
+                                type="button"
+                                class="dropdown-item"
+                                data-bs-toggle="modal"
+                                data-bs-target="#aicSettingsModal"
+                            >
+                                <i class="bi bi-gear me-2"></i>Settings &amp; Language
+                            </button>
+                        </li>
+                        {% if active_user %}
+                        <li>
+                            <a href="{{ url_for('auth.logout') }}" class="dropdown-item">
+                                <i class="bi bi-box-arrow-right me-2"></i>Sign Out
+                            </a>
+                        </li>
+                        {% else %}
+                        <li>
+                            <a href="{{ url_for('auth.login') }}" class="dropdown-item">
+                                <i class="bi bi-box-arrow-in-right me-2"></i>Sign In / Create Account
+                            </a>
+                        </li>
+                        {% endif %}
+                    </ul>
+                </div>
+            </div>
+        </header>
+
+        <!-- Central Hero & Chat Workspace -->
+        <main class="aic-chat-canvas{% if active_conversation %} is-chat-active{% endif %}" id="aicChatCanvas">
+            <div class="aic-hero-wrap{% if active_conversation %} d-none{% endif %}" id="aicHeroWrap">
+                <!-- Glowing AI Circle Orbital Logo -->
+                <div class="aic-hero-orb" aria-hidden="true">
+                    <div class="aic-hero-glow"></div>
+                    <svg class="aic-hero-svg" width="84" height="84" viewBox="0 0 96 96" fill="none">
+                        <defs>
+                            <radialGradient id="heroSphere" cx="35%" cy="28%" r="70%">
+                                <stop offset="0%" stop-color="#e9d5ff"/>
+                                <stop offset="32%" stop-color="#9333ea"/>
+                                <stop offset="72%" stop-color="#5b21b6"/>
+                                <stop offset="100%" stop-color="#1e1b4b"/>
+                            </radialGradient>
+                            <linearGradient id="heroRing" x1="12" y1="68" x2="84" y2="28" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stop-color="#c4b5fd" stop-opacity="0.25"/>
+                                <stop offset="50%" stop-color="#f5f3ff" stop-opacity="0.95"/>
+                                <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0.3"/>
+                            </linearGradient>
+                        </defs>
+                        <circle cx="48" cy="48" r="28" fill="url(#heroSphere)"/>
+                        <ellipse cx="48" cy="48" rx="41" ry="15" transform="rotate(-24 48 48)" stroke="url(#heroRing)" stroke-width="2.6"/>
+                        <circle cx="34" cy="36" r="5" fill="#ffffff" fill-opacity="0.22"/>
+                        <path d="M51 35L53.4 42.6L61 45L53.4 47.4L51 55L48.6 47.4L41 45L48.6 42.6L51 35Z" fill="#ffffff"/>
+                        <path d="M68 25L69.1 28.4L72.5 29.5L69.1 30.6L68 34L66.9 30.6L63.5 29.5L66.9 28.4L68 25Z" fill="#e9d5ff"/>
+                    </svg>
+                </div>
+
+                <!-- Hero Typography -->
+                <h1 class="aic-hero-title">
+                    Welcome to <span class="aic-gradient-text">AI Circle</span>
+                </h1>
+                <p class="aic-hero-subtitle">Think better. Build together.</p>
+                <p class="aic-hero-description">
+                    Chat with AI, collaborate with your team, and turn ideas into reality.
+                </p>
+
+                <!-- Four Horizontal Quick Action Cards -->
+                <div class="aic-action-grid" role="list" aria-label="Quick actions">
+                    <button
+                        type="button"
+                        class="aic-action-card"
+                        role="listitem"
+                        data-action-card="new-chat"
+                        data-feature-name="New Chat"
+                    >
+                        <span class="aic-action-icon aic-icon-purple">
+                            <i class="bi bi-chat-dots"></i>
+                        </span>
+                        <span class="aic-action-bottom">
+                            <span class="aic-action-label">
+                                <span class="aic-action-kicker">Start a</span>
+                                <span class="aic-action-title">New Chat</span>
+                            </span>
+                            <i class="bi bi-arrow-right aic-action-arrow" aria-hidden="true"></i>
+                        </span>
+                    </button>
+
+                    <button
+                        type="button"
+                        class="aic-action-card"
+                        role="listitem"
+                        data-missing-route="/images"
+                        data-feature-name="Explore Images"
+                    >
+                        <span class="aic-action-icon aic-icon-emerald">
+                            <i class="bi bi-image"></i>
+                        </span>
+                        <span class="aic-action-bottom">
+                            <span class="aic-action-label">
+                                <span class="aic-action-kicker">Explore</span>
+                                <span class="aic-action-title">Images</span>
+                            </span>
+                            <i class="bi bi-arrow-right aic-action-arrow" aria-hidden="true"></i>
+                        </span>
+                    </button>
+
+                    <button
+                        type="button"
+                        class="aic-action-card"
+                        role="listitem"
+                        data-missing-route="/chat/bot"
+                        data-feature-name="AI Bot"
+                    >
+                        <span class="aic-action-icon aic-icon-sky">
+                            <i class="bi bi-robot"></i>
+                        </span>
+                        <span class="aic-action-bottom">
+                            <span class="aic-action-label">
+                                <span class="aic-action-kicker">Talk to</span>
+                                <span class="aic-action-title">AI Bot</span>
+                            </span>
+                            <i class="bi bi-arrow-right aic-action-arrow" aria-hidden="true"></i>
+                        </span>
+                    </button>
+
+                    <a
+                        href="{{ url_for('main.library') }}"
+                        class="aic-action-card text-decoration-none"
+                        role="listitem"
+                        data-library-link
+                    >
+                        <span class="aic-action-icon aic-icon-amber">
+                            <i class="bi bi-journals"></i>
+                        </span>
+                        <span class="aic-action-bottom">
+                            <span class="aic-action-label">
+                                <span class="aic-action-kicker">Open</span>
+                                <span class="aic-action-title">Library</span>
+                            </span>
+                            <i class="bi bi-arrow-right aic-action-arrow" aria-hidden="true"></i>
+                        </span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Active Conversation View -->
+            <section
+                class="aic-chat-view{% if not active_conversation %} d-none{% endif %}"
+                id="aicChatView"
+                aria-label="Active conversation"
+            >
+                <div class="aic-conv-header">
+                    <div class="aic-conv-title-wrap">
+                        <span class="aic-ai-badge">AI</span>
+                        <h2 class="aic-conv-title" id="aicConversationTitle">
+                            {{ active_conversation.title if active_conversation else "New Chat" }}
+                        </h2>
+                        <span class="aic-share-state-badge d-none" id="aicShareStateBadge"></span>
+                        <span class="aic-instructions-active-badge d-none" id="aicInstructionsActiveBadge" role="button" tabindex="0" title="Custom AI instructions active for this conversation">
+                            <i class="bi bi-sliders me-1" aria-hidden="true"></i>Instructions Active
+                        </span>
+                    </div>
+
+                    <div class="aic-conv-actions">
+                        <div class="aic-participants-strip" id="aicParticipantsStrip" aria-label="Conversation participants"></div>
+                        <button
+                            type="button"
+                            class="aic-icon-btn aic-conv-org-btn"
+                            id="aicHeaderInstructionsBtn"
+                            aria-label="AI Instructions"
+                            title="AI Instructions"
+                        >
+                            <i class="bi bi-sliders" aria-hidden="true"></i>
+                            <span class="aic-instructions-dot d-none" id="aicHeaderInstructionsDot" title="Custom AI instructions active"></span>
+                        </button>
+                        <button
+                            type="button"
+                            class="aic-icon-btn aic-conv-org-btn"
+                            id="aicHeaderPinBtn"
+                            aria-label="Pin conversation"
+                            title="Pin conversation"
+                            aria-pressed="false"
+                        >
+                            <i class="bi bi-pin-angle" aria-hidden="true"></i>
+                        </button>
+                        <button
+                            type="button"
+                            class="aic-icon-btn aic-conv-org-btn"
+                            id="aicHeaderFavoriteBtn"
+                            aria-label="Favorite conversation"
+                            title="Favorite conversation"
+                            aria-pressed="false"
+                        >
+                            <i class="bi bi-star" aria-hidden="true"></i>
+                        </button>
+                        <button
+                            type="button"
+                            class="aic-icon-btn aic-conv-org-btn{% if active_conversation and not active_conversation.can_rename %} d-none{% endif %}"
+                            id="aicHeaderRenameBtn"
+                            aria-label="Rename conversation"
+                            title="Rename conversation"
+                        >
+                            <i class="bi bi-pencil" aria-hidden="true"></i>
+                        </button>
+                        <button
+                            type="button"
+                            class="aic-icon-btn aic-conv-org-btn"
+                            id="aicHeaderExportBtn"
+                            aria-label="Export conversation"
+                            title="Export conversation"
+                        >
+                            <i class="bi bi-download" aria-hidden="true"></i>
+                        </button>
+                        <button
+                            type="button"
+                            class="aic-icon-btn aic-conv-org-btn"
+                            id="aicHeaderArchiveBtn"
+                            aria-label="Archive conversation"
+                            title="Archive conversation"
+                            aria-pressed="false"
+                        >
+                            <i class="bi bi-archive" aria-hidden="true"></i>
+                        </button>
+                        <button
+                            type="button"
+                            class="aic-icon-btn aic-conv-org-btn"
+                            id="aicHeaderTrashBtn"
+                            aria-label="Move to Trash"
+                            title="Move to Trash"
+                            aria-pressed="false"
+                        >
+                            <i class="bi bi-trash" aria-hidden="true"></i>
+                        </button>
+                        <button
+                            type="button"
+                            class="aic-share-trigger-btn d-none"
+                            id="aicOpenShareBtn"
+                            data-bs-toggle="modal"
+                            data-bs-target="#aicShareModal"
+                        >
+                            <i class="bi bi-share"></i>
+                            <span>Share</span>
+                        </button>
+                        <span class="aic-conv-model-badge" id="aicConversationModel">
+                            {{ active_conversation.model if active_conversation else "AI Model" }}
+                        </span>
+                    </div>
+                </div>
+
+                <div class="aic-readonly-banner d-none" id="aicReadOnlyBanner" role="status">
+                    <i class="bi bi-eye"></i>
+                    <span>This conversation is shared in <strong>Read-Only Mode</strong>. You can view the history, but sending, editing, and AI interaction are disabled.</span>
+                </div>
+
+                <div class="aic-readonly-banner d-none" id="aicArchivedBanner" role="status">
+                    <i class="bi bi-archive me-2" aria-hidden="true"></i>
+                    <span>This conversation is <strong>Archived</strong>.</span>
+                    <button type="button" class="btn btn-sm btn-outline-light ms-3 py-0 px-2" id="aicBannerRestoreArchiveBtn">
+                        Restore to All Chats
+                    </button>
+                </div>
+
+                <div class="aic-readonly-banner d-none" id="aicTrashBanner" role="status">
+                    <i class="bi bi-trash me-2" aria-hidden="true"></i>
+                    <span>This conversation is in <strong>Trash</strong>.</span>
+                    <button type="button" class="btn btn-sm btn-outline-light ms-3 py-0 px-2" id="aicBannerRestoreTrashBtn">
+                        Restore
+                    </button>
+                    <button type="button" class="btn btn-sm btn-danger ms-2 py-0 px-2" id="aicBannerDeletePermanentBtn">
+                        Delete Permanently
+                    </button>
+                </div>
+
+                <div class="aic-messages-list" id="aicChatMessages" aria-live="polite"></div>
+            </section>
+
+            <!-- Saved Messages Section (Phase 2) -->
+            <section id="aicSavedMessagesView" class="aic-saved-view d-none" aria-label="Saved messages">
+                <header class="aic-saved-header">
+                    <div class="aic-saved-header-left">
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="aic-saved-header-icon" aria-hidden="true">
+                                <i class="bi bi-bookmark-star-fill"></i>
+                            </div>
+                            <div>
+                                <h2 class="aic-saved-title">Saved Messages</h2>
+                                <p class="aic-saved-subtitle">Bookmarked messages and personal notes private to you.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="aic-saved-header-actions">
+                        <button type="button" class="btn aic-btn-ghost btn-sm" id="aicCloseSavedViewBtn" title="Back to Chat">
+                            <i class="bi bi-arrow-left me-1"></i>
+                            <span>Back to Chat</span>
+                        </button>
+                    </div>
+                </header>
+
+                <div class="aic-saved-toolbar">
+                    <div class="aic-saved-search-box">
+                        <i class="bi bi-search aic-saved-search-icon" aria-hidden="true"></i>
+                        <input
+                            type="search"
+                            id="aicSavedSearchInput"
+                            class="aic-saved-search-input"
+                            placeholder="Search saved messages, notes, and chats..."
+                            aria-label="Search saved messages and notes"
+                            maxlength="200"
+                        >
+                        <button type="button" id="aicSavedClearSearchBtn" class="aic-sidebar-clear-btn d-none" title="Clear search">
+                            <i class="bi bi-x-lg"></i>
+                        </button>
+                    </div>
+
+                    <div class="aic-saved-filters-group">
+                        <select id="aicSavedRoleFilter" class="form-select form-select-sm aic-select-compact" aria-label="Filter by role">
+                            <option value="">All Messages</option>
+                            <option value="user">User Messages</option>
+                            <option value="assistant">AI Responses</option>
+                        </select>
+
+                        <select id="aicSavedNoteFilter" class="form-select form-select-sm aic-select-compact" aria-label="Filter by note">
+                            <option value="">All Notes Status</option>
+                            <option value="has_note">Has Personal Note</option>
+                            <option value="no_note">No Note</option>
+                        </select>
+
+                        <select id="aicSavedSortSelect" class="form-select form-select-sm aic-select-compact" aria-label="Sort order">
+                            <option value="newest">Newest Saved</option>
+                            <option value="oldest">Oldest Saved</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="aic-saved-content-wrap">
+                    <div id="aicSavedLoading" class="text-center py-5 d-none">
+                        <span class="spinner-border spinner-border-sm text-purple" role="status"></span>
+                        <span class="ms-2 text-muted small">Loading saved messages...</span>
+                    </div>
+
+                    <div id="aicSavedEmpty" class="aic-saved-empty text-center py-5 d-none">
+                        <div class="aic-saved-empty-icon mb-3">
+                            <i class="bi bi-bookmark" aria-hidden="true"></i>
+                        </div>
+                        <h5 class="aic-saved-empty-title">No Saved Messages Found</h5>
+                        <p class="aic-saved-empty-text text-muted small">
+                            Bookmark key responses and queries in any chat to organize them here with personal notes.
+                        </p>
+                    </div>
+
+                    <div id="aicSavedList" class="aic-saved-list"></div>
+
+                    <div class="text-center mt-3 mb-4 d-none" id="aicSavedPaginationWrap">
+                        <button type="button" id="aicSavedLoadMoreBtn" class="btn btn-outline-purple btn-sm">
+                            Load More
+                        </button>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Fixed Bottom Message Composer -->
+        {% include "components/_composer.html" %}
+    </div>
+</div>
+
+<!-- Conversation Sharing Modal -->
+<div class="modal fade" id="aicShareModal" tabindex="-1" aria-labelledby="aicShareModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content aic-modal-content">
+            <div class="modal-header border-bottom-custom">
+                <div>
+                    <h5 class="modal-title fw-semibold mb-0" id="aicShareModalLabel">Share Conversation</h5>
+                    <small class="text-muted-custom">Private conversations stay private until you generate a share link.</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="aicShareAuthPrompt" class="aic-share-notice d-none mb-3">
+                    <p class="mb-2 small">Sign in or create an account to share this conversation and manage participant permissions.</p>
+                    <a href="{{ url_for('auth.login') }}" class="aic-new-chat-btn text-decoration-none py-2">
+                        <i class="bi bi-box-arrow-in-right"></i>
+                        <span>Sign In to Share</span>
+                    </a>
+                </div>
+
+                <div id="aicShareControls">
+                    <label class="aic-form-label d-block mb-2">Choose Sharing Mode</label>
+                    <div class="aic-mode-grid mb-3" role="radiogroup" aria-label="Sharing mode">
+                        <label class="aic-mode-option" data-mode-card="collaborative">
+                            <input type="radio" name="aicShareMode" value="collaborative" checked>
+                            <span class="aic-mode-icon aic-icon-purple"><i class="bi bi-people"></i></span>
+                            <span class="aic-mode-copy">
+                                <strong>Collaborative Mode</strong>
+                                <small>Invited users join, send messages, edit their own messages, and chat with Circle AI in real time.</small>
+                            </span>
+                        </label>
+                        <label class="aic-mode-option" data-mode-card="read_only">
+                            <input type="radio" name="aicShareMode" value="read_only">
+                            <span class="aic-mode-icon aic-icon-sky"><i class="bi bi-eye"></i></span>
+                            <span class="aic-mode-copy">
+                                <strong>Read-Only Mode</strong>
+                                <small>Anyone with the link can view messages, without sending, editing, or using the AI.</small>
+                            </span>
+                        </label>
+                    </div>
+
+                    <div class="d-flex gap-2 mb-3">
+                        <button type="button" class="aic-new-chat-btn flex-grow-1" id="aicGenerateShareBtn">
+                            <i class="bi bi-link-45deg"></i>
+                            <span id="aicGenerateShareLabel">Generate Share Link</span>
+                        </button>
+                        <button type="button" class="aic-revoke-btn d-none" id="aicRevokeShareBtn">
+                            Revoke Link
+                        </button>
+                    </div>
+
+                    <div class="aic-share-link-box d-none mb-3" id="aicShareLinkBox">
+                        <input
+                            type="text"
+                            class="form-control aic-form-input"
+                            id="aicShareLinkInput"
+                            readonly
+                            aria-label="Share link URL"
+                        >
+                        <button type="button" class="aic-model-btn" id="aicCopyShareLinkBtn">
+                            <i class="bi bi-clipboard"></i>
+                            <span>Copy</span>
+                        </button>
+                    </div>
+
+                    <div class="aic-participants-panel" id="aicParticipantsPanel">
+                        <div class="aic-section-header px-0">
+                            <span class="aic-section-title">Participants</span>
+                        </div>
+                        <ul class="aic-participants-list" id="aicParticipantsModalList"></ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Language & User Settings Modal -->
+<div class="modal fade" id="aicSettingsModal" tabindex="-1" aria-labelledby="aicSettingsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content aic-modal-content">
+            <div class="modal-header border-bottom-custom">
+                <div>
+                    <h5 class="modal-title fw-semibold mb-0" id="aicSettingsModalLabel">Language Settings</h5>
+                    <small class="text-muted-custom">Choose the language Circle AI uses when responding to you.</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="aicSettingsForm">
+                    <div class="mb-3">
+                        <label for="aicPreferredLanguageSelect" class="aic-form-label d-block">
+                            Preferred AI Response Language
+                        </label>
+                        <select
+                            id="aicPreferredLanguageSelect"
+                            class="form-select aic-form-input"
+                            aria-label="Preferred AI response language"
+                        >
+                            {% for lang in supported_languages|default(["English"]) %}
+                            <option value="{{ lang }}" {% if (preferred_language|default("English")) == lang %}selected{% endif %}>
+                                {{ lang }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                        <small class="text-muted-custom d-block mt-2">
+                            Circle AI understands messages written in any language and replies in your chosen language without altering your original messages.
+                        </small>
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="form-check form-switch aic-switch-row">
+                            <input
+                                class="form-check-input"
+                                type="checkbox"
+                                role="switch"
+                                id="aicAutoTranslateToggle"
+                                {% if auto_translate|default(true) %}checked{% endif %}
+                            >
+                            <label class="form-check-label aic-form-label mb-0" for="aicAutoTranslateToggle">
+                                Auto-translate messages
+                            </label>
+                        </div>
+                        <small class="text-muted-custom d-block mt-1">
+                            Automatically translate other participants' messages in shared conversations into your preferred language.
+                        </small>
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="form-check form-switch aic-switch-row">
+                            <input
+                                class="form-check-input"
+                                type="checkbox"
+                                role="switch"
+                                id="aicAutoReadToggle"
+                            >
+                            <label class="form-check-label aic-form-label mb-0" for="aicAutoReadToggle">
+                                Auto-read AI replies
+                            </label>
+                        </div>
+                        <small class="text-muted-custom d-block mt-1">
+                            Automatically read new Circle AI replies aloud using your browser's text-to-speech voices.
+                        </small>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="aicAiVoiceSelect" class="aic-form-label d-block">
+                            AI Voice
+                        </label>
+                        <div class="aic-voice-select-row">
+                            <select
+                                id="aicAiVoiceSelect"
+                                class="form-select aic-form-input"
+                                aria-label="AI speaking voice"
+                            >
+                                <option value="auto">Default / Auto-select (Match reply language)</option>
+                            </select>
+                            <button
+                                type="button"
+                                class="aic-model-btn aic-preview-voice-btn"
+                                id="aicPreviewVoiceBtn"
+                            >
+                                <i class="bi bi-volume-up" aria-hidden="true"></i>
+                                <span>Preview Voice</span>
+                            </button>
+                        </div>
+                        <small class="text-muted-custom d-block mt-1">
+                            Select a preferred browser voice or keep Auto-select to match each AI reply's language automatically.
+                        </small>
+                        <div class="aic-voice-select-note d-none mt-2" id="aicVoiceSupportNote" role="status">
+                            <span id="aicVoiceSupportNoteText"></span>
+                            <button type="button" class="aic-tts-auto-btn d-none" id="aicUseAutoVoiceBtn">
+                                Switch to Auto-select
+                            </button>
+                        </div>
+
+                        <!-- My Custom Voices Subsection -->
+                        <div class="aic-custom-voices-section mt-3" id="aicMyCustomVoicesSection">
+                            <div class="aic-custom-voices-header">
+                                <div>
+                                    <span class="aic-form-label d-inline-block mb-0">My Custom Voices</span>
+                                    <small class="text-muted-custom d-block">Clone your voice or a consenting speaker's voice.</small>
+                                </div>
+                                <button
+                                    type="button"
+                                    class="aic-model-btn"
+                                    id="aicAddCustomVoiceBtn"
+                                >
+                                    <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                                    <span>Add Custom Voice</span>
+                                </button>
+                            </div>
+
+                            <div class="aic-voice-select-note d-none mt-2" id="aicCustomVoiceConfigNotice" role="status">
+                                <span id="aicCustomVoiceConfigNoticeText">
+                                    Custom voice cloning requires a Cartesia API key configured on the server. Browser system voices remain fully functional.
+                                </span>
+                            </div>
+
+                            <div class="aic-custom-voice-creator d-none mt-2" id="aicCustomVoiceCreator">
+                                <div class="mb-2">
+                                    <label for="aicCustomVoiceNameInput" class="aic-form-label d-block">
+                                        Custom Voice Name
+                                    </label>
+                                    <input
+                                        type="text"
+                                        id="aicCustomVoiceNameInput"
+                                        class="form-control aic-form-input"
+                                        maxlength="80"
+                                        placeholder="e.g. My Voice or Friend's Name"
+                                    >
+                                </div>
+
+                                <div class="mb-2">
+                                    <span class="aic-form-label d-block">Voice Sample (Record or Upload Audio)</span>
+                                    <div class="aic-custom-sample-controls">
+                                        <button type="button" class="aic-model-btn" id="aicCustomRecordSampleBtn">
+                                            <i class="bi bi-mic-fill" aria-hidden="true"></i>
+                                            <span>Record Sample</span>
+                                        </button>
+                                        <button type="button" class="aic-voice-action-btn is-stop d-none" id="aicCustomStopSampleBtn">
+                                            <i class="bi bi-stop-fill" aria-hidden="true"></i>
+                                            <span>Stop</span>
+                                        </button>
+                                        <label class="aic-model-btn mb-0" for="aicCustomAudioFileInput" role="button">
+                                            <i class="bi bi-upload" aria-hidden="true"></i>
+                                            <span>Upload Audio</span>
+                                        </label>
+                                        <input
+                                            type="file"
+                                            id="aicCustomAudioFileInput"
+                                            class="d-none"
+                                            accept="audio/*"
+                                        >
+                                        <span class="aic-voice-timer d-none" id="aicCustomSampleTimer">0:00</span>
+                                    </div>
+                                    <small class="text-muted-custom d-block mt-1" id="aicCustomSampleStatus">
+                                        Provide a clear 10–30 second speech sample (WAV, WebM, OGG, MP3, or M4A, up to 10 MB).
+                                    </small>
+                                    <div class="aic-custom-sample-preview d-none mt-2" id="aicCustomSamplePreviewWrap">
+                                        <audio id="aicCustomSamplePreviewAudio" class="aic-voice-audio" controls preload="metadata"></audio>
+                                        <button type="button" class="aic-msg-action-btn" id="aicCustomClearSampleBtn">
+                                            Clear
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="form-check mb-2">
+                                    <input
+                                        class="form-check-input"
+                                        type="checkbox"
+                                        id="aicCustomConsentCheckbox"
+                                    >
+                                    <label class="form-check-label small text-muted-custom" for="aicCustomConsentCheckbox">
+                                        I confirm that I own this voice or have explicit permission from the speaker to clone and use it in AI Circle.
+                                    </label>
+                                </div>
+
+                                <div class="aic-voice-error d-none mb-2" id="aicCustomVoiceError" role="alert">
+                                    <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                                    <span id="aicCustomVoiceErrorText"></span>
+                                </div>
+
+                                <div class="d-flex justify-content-end gap-2">
+                                    <button type="button" class="aic-model-btn" id="aicCancelCustomVoiceBtn">
+                                        Cancel
+                                    </button>
+                                    <button type="button" class="aic-new-chat-btn px-3" id="aicCreateCustomVoiceBtn" style="width: auto;">
+                                        <i class="bi bi-stars" aria-hidden="true"></i>
+                                        <span>Save Custom Voice</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <ul class="aic-custom-voices-list mt-2" id="aicCustomVoicesList" aria-label="Saved custom voices"></ul>
+                            <small class="text-muted-custom d-block mt-1" id="aicEmptyCustomVoices">
+                                No custom voices added yet. System voices remain available above.
+                            </small>
+                        </div>
+
+                        <!-- Local Kyutai Pocket TTS Subsection -->
+                        <div class="aic-custom-voices-section mt-3" id="aicPocketTtsSection">
+                            <div class="aic-custom-voices-header">
+                                <div>
+                                    <span class="aic-form-label d-inline-block mb-0">Local Pocket TTS (Offline)</span>
+                                    <span class="aic-voice-type-badge ms-1" id="aicPocketStatusBadge">Checking...</span>
+                                    <small class="text-muted-custom d-block">Runs locally on port 8005 via Kyutai pocket-tts.</small>
+                                </div>
+                                <button type="button" class="aic-model-btn" id="aicPocketRefreshBtn">
+                                    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                                    <span>Refresh</span>
+                                </button>
+                            </div>
+
+                            <div class="aic-custom-voice-creator mt-2">
+                                <div class="mb-2">
+                                    <label for="aicPocketVoiceSelect" class="aic-form-label d-block">
+                                        Pocket TTS Voice
+                                    </label>
+                                    <select id="aicPocketVoiceSelect" class="form-select aic-form-input" aria-label="Pocket TTS voice">
+                                        <option value="alba">alba</option>
+                                    </select>
+                                </div>
+
+                                <div class="mb-2">
+                                    <label for="aicPocketTextInput" class="aic-form-label d-block">
+                                        Test Local Speech
+                                    </label>
+                                    <div class="aic-voice-select-row">
+                                        <input
+                                            type="text"
+                                            id="aicPocketTextInput"
+                                            class="form-control aic-form-input"
+                                            placeholder="Enter English text to read aloud locally..."
+                                        >
+                                        <button type="button" class="aic-model-btn aic-preview-voice-btn" id="aicPocketSpeakBtn">
+                                            <i class="bi bi-volume-up" aria-hidden="true"></i>
+                                            <span>Speak</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="mb-1">
+                                    <span class="aic-form-label d-block">Add Own Voice (Record or Upload .wav)</span>
+                                    <div class="mb-2">
+                                        <input
+                                            type="text"
+                                            id="aicPocketVoiceIdInput"
+                                            class="form-control aic-form-input"
+                                            maxlength="64"
+                                            placeholder="Voice Name / ID (e.g. my_voice)"
+                                        >
+                                    </div>
+                                    <div class="aic-custom-sample-controls">
+                                        <button type="button" class="aic-model-btn" id="aicPocketRecordBtn">
+                                            <i class="bi bi-mic-fill" aria-hidden="true"></i>
+                                            <span>Record Voice</span>
+                                        </button>
+                                        <button type="button" class="aic-voice-action-btn is-stop d-none" id="aicPocketStopBtn">
+                                            <i class="bi bi-stop-fill" aria-hidden="true"></i>
+                                            <span>Stop</span>
+                                        </button>
+                                        <label class="aic-model-btn mb-0" for="aicPocketWavFileInput" role="button">
+                                            <i class="bi bi-file-earmark-music" aria-hidden="true"></i>
+                                            <span>Choose .wav</span>
+                                        </label>
+                                        <input
+                                            type="file"
+                                            id="aicPocketWavFileInput"
+                                            class="d-none"
+                                            accept=".wav,audio/wav"
+                                        >
+                                        <span class="aic-voice-timer d-none" id="aicPocketRecordTimer">0:00</span>
+                                        <button type="button" class="aic-model-btn ms-auto" id="aicPocketUploadBtn">
+                                            <i class="bi bi-upload" aria-hidden="true"></i>
+                                            <span>Save Voice</span>
+                                        </button>
+                                    </div>
+                                    <small class="text-muted-custom d-block mt-1" id="aicPocketSampleStatus">
+                                        Record a 5–30 second speech sample using your microphone or choose a .wav file.
+                                    </small>
+                                    <div class="aic-custom-sample-preview d-none mt-2" id="aicPocketSamplePreviewWrap">
+                                        <audio id="aicPocketSamplePreviewAudio" class="aic-voice-audio" controls preload="metadata"></audio>
+                                        <button type="button" class="aic-msg-action-btn" id="aicPocketClearSampleBtn">
+                                            Clear
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="aic-voice-select-note d-none mt-2" id="aicPocketStatusNote" role="status">
+                                    <span id="aicPocketStatusNoteText"></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {% if not active_user %}
+                    <div class="aic-share-notice mb-3">
+                        <small class="d-block text-muted-custom">
+                            Sign in to persist your language preference across sessions and devices.
+                        </small>
+                    </div>
+                    {% endif %}
+
+                    <div class="d-flex justify-content-end gap-2">
+                        <button type="button" class="aic-model-btn" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="aic-new-chat-btn px-3" id="aicSaveSettingsBtn" style="width: auto;">
+                            <i class="bi bi-check2"></i>
+                            <span>Save Preference</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script id="aicInitialState" type="application/json">
+{{ {
+    "conversation": active_conversation,
+    "share_token": share_token,
+    "current_user": current_user_profile,
+    "preferred_language": preferred_language|default("English"),
+    "auto_translate": auto_translate|default(true),
+    "supported_languages": supported_languages|default(["English"]),
+    "ai_configured": ai_configured|default(false)
+} | tojson }}
+</script>
+
+<!-- Non-intrusive Status Toast -->
+<div class="toast-container position-fixed bottom-0 end-0 p-3 aic-toast-container">
+    <div id="aicStatusToast" class="toast aic-toast align-items-center border-0" role="status" aria-live="polite" aria-atomic="true">
+        <div class="d-flex">
+            <div class="toast-body d-flex align-items-center gap-2">
+                <i class="bi bi-stars aic-toast-icon"></i>
+                <span id="aicStatusToastText">UI ready.</span>
+            </div>
+            <button type="button" class="btn-close me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+        </div>
+    </div>
+</div>
+{% endblock %}
